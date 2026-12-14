@@ -1,68 +1,5 @@
-/**
- * Audio Synthesis Engine: Real mechanical relay clicks using Web Audio API
- */
-class HardwareAudio {
-    constructor() {
-        this.ctx = null;
-        this.enabled = true;
-    }
-
-    init() {
-        if (!this.ctx) {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (AudioCtx) this.ctx = new AudioCtx();
-        }
-        if (this.ctx && this.ctx.state === 'suspended') {
-            this.ctx.resume();
-        }
-    }
-
-    playClick(type = 'normal') {
-        if (!this.enabled) return;
-        try {
-            this.init();
-            if (!this.ctx) return;
-
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            const now = this.ctx.currentTime;
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-
-            if (type === 'heavy') {
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(160, now);
-                osc.frequency.exponentialRampToValueAtTime(40, now + 0.04);
-                gain.gain.setValueAtTime(0.3, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
-                osc.start(now);
-                osc.stop(now + 0.04);
-            } else if (type === 'switch') {
-                osc.type = 'square';
-                osc.frequency.setValueAtTime(800, now);
-                osc.frequency.exponentialRampToValueAtTime(200, now + 0.02);
-                gain.gain.setValueAtTime(0.12, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.02);
-                osc.start(now);
-                osc.stop(now + 0.02);
-            } else {
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(1200, now);
-                osc.frequency.exponentialRampToValueAtTime(300, now + 0.015);
-                gain.gain.setValueAtTime(0.15, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.015);
-                osc.start(now);
-                osc.stop(now + 0.015);
-            }
-        } catch (e) { }
-    }
-}
-
-const audio = new HardwareAudio();
-
 // Toast Notifications
 function showHardwareToast(title, msg, type = 'accent') {
-    audio.playClick('switch');
     const container = document.getElementById('toastContainer');
     if (!container) return;
 
@@ -160,30 +97,40 @@ function logEvent(msg, type = 'info', customTag = null) {
 // Generowanie widoku HTML aplikacji
 const createMainContainer = () => {
     return `
-    <div class="main-grid-container">
-        <div id="visual-feed" class="panel hud-bracket">
-            <div class="input-panel">
-                <div class="panel-header">
-                    <span>INPUT :: STRUMIEŃ MEDIÓW MAGISTRALI</span>
-                    <span class="tactile-badge active"><span class="led-indicator active"></span> LIVE BUS</span>
-                </div>
-                <div class="input-row">
-                    <input id="urlInput" type="text" class="tactile-input" placeholder="WKLEJ URL (MP4, HLS, YOUTUBE)..." onfocus="this.select()">
-                    <div class="btn-bg">
-                        <button id="loadBtn" class="btn btn-accent"><i class="fas fa-play"></i> ŁADUJ</button>
+    <div id="mainContainer" class="main-grid-container">
+        <div id="mainContent" class="main-content">
+            <div id="panel1" class="panel hud-bracket">
+                <div class="input-panel">
+                    <div class="panel-header">
+                        <span>INPUT :: STRUMIEŃ MEDIÓW MAGISTRALI</span>
+                        <div class="panel-visibility-toggles">
+                            <div class="btn-bg"><button id="btnToggleLog" class="btn btn-xs" title="Pokaż / ukryj System Log"><i class="fas fa-terminal"></i> LOG</button></div>
+                            <div class="btn-bg"><button id="btnToggleAux" class="btn btn-xs" title="Pokaż / ukryj Konsolę"><i class="fas fa-sliders"></i> KONSOLA</button></div>
+                            <div class="btn-bg"><button id="btnTogglePlaylist" class="btn btn-xs" title="Pokaż / ukryj Playlistę"><i class="fas fa-list"></i> PLAYLISTA</button></div>
+                            <span class="tactile-badge active"><span class="led-indicator active"></span> LIVE BUS</span>
+                        </div>
                     </div>
-                    <div class="btn-bg">
-                        <label class="btn file-input-btn">
-                            <i class="fas fa-file-video"></i> PLIK
-                            <input id="fileInput" type="file" accept="video/*,.m3u8">
-                        </label>
+                    <div class="input-row">
+                        <input id="urlInput" type="text" class="tactile-input" placeholder="WKLEJ URL (MP4, MKV, HLS, YOUTUBE)..." onfocus="this.select()">
+                        <div class="btn-bg">
+                            <button id="loadBtn" class="btn btn-accent"><i class="fas fa-play"></i> ŁADUJ</button>
+                        </div>
+                        <div class="btn-bg">
+                            <label class="btn file-input-btn">
+                                <i class="fas fa-file-video"></i> PLIK
+                                <input id="fileInput" type="file" accept="video/*,.mkv,.m3u8,video/x-matroska">
+                            </label>
+                        </div>
                     </div>
                 </div>
+                ${createPlayerSection()}
             </div>
-            ${createPlayerSection()}
+            <div id="dragInternal" class="resizer mode-row" title="Zmień podział główny"></div>
+            ${createBottomPanels()}
         </div>
+        <div id="dragSidebar" class="resizer mode-col" title="Zmień szerokość playlisty"></div>
         ${createSidePanels()}
-        ${createBottomPanels()}
+        <div id="omni-joint" class="omni-joint" title="Przeciągnij, aby zmienić rozmiar obu osi"></div>
     </div>
     <div class="hardware-toast-container" id="toastContainer"></div>
     ${createModals()}`;
@@ -266,7 +213,7 @@ const createControls = () => {
 
 const createSidePanels = () => {
     return `
-    <div id="playlist-panel" class="panel hud-bracket">
+    <div id="sidebar" class="panel hud-bracket playlist-panel">
         <div class="panel-header">
             <span>PLAYLISTA MAGISTRALI</span>
             <span class="tactile-badge active" id="playlistCountBadge">0 WPISÓW</span>
@@ -339,12 +286,10 @@ const createBottomPanels = () => {
                         <span class="tactile-badge active"><span class="led-indicator active"></span> DARK / LIGHT</span>
                     </div>
                 </div>
-                <div class="aux-row">
-                    <div class="btn-bg"><button id="sfx-master-toggle" class="btn btn-accent"><i class="fas fa-volume-high"></i> SFX PRZEKAŹNIKA: ON</button></div>
-                    <div class="aux-display">
-                        <span class="aux-label">AKUSTYKA SPRZĘTOWA</span>
-                        <span class="tactile-badge active"><span class="led-indicator active"></span> RELAY</span>
-                    </div>
+                <div class="aux-row aux-layout-row">
+                    <div class="btn-bg"><button id="btnSidebarPos" class="btn"><i class="fas fa-arrow-right"></i> RIGHT</button></div>
+                    <div class="btn-bg"><button id="btnMainSplit" class="btn"><i class="fas fa-arrows-up-down"></i> HORIZ</button></div>
+                    <div class="btn-bg"><button id="btnResetLayout" class="btn btn-icon" title="Resetuj układ paneli"><i class="fas fa-rotate-left"></i></button></div>
                 </div>
             </div>
         </div>
@@ -415,7 +360,6 @@ function initCustomSelects(root = document) {
 
         trigger.addEventListener('click', (e) => {
             e.stopPropagation();
-            audio.playClick('switch');
             const isOpen = select.classList.toggle('open');
             trigger.classList.toggle('active', isOpen);
             optionsContainer.classList.toggle('show', isOpen);
@@ -425,7 +369,6 @@ function initCustomSelects(root = document) {
         options.forEach(opt => {
             opt.addEventListener('click', (e) => {
                 e.stopPropagation();
-                audio.playClick('heavy');
                 options.forEach(o => o.classList.remove('selected'));
                 opt.classList.add('selected');
                 triggerText.textContent = opt.textContent.trim();
@@ -500,7 +443,6 @@ function initializePlayer() {
 
     function loadVideo(source) {
         if (!source) return;
-        audio.playClick('heavy');
 
         if (typeof source === 'string' && (extractYouTubeVideoId(source) || isYouTubePlaylist(source))) {
             const isPlaylist = isYouTubePlaylist(source);
@@ -527,7 +469,8 @@ function initializePlayer() {
         spinner.classList.add('active');
 
         const src = (source instanceof File) ? URL.createObjectURL(source) : source;
-        const isHls = (source instanceof File) ? /\.m3u8$/i.test(source.name) : /\.m3u8(\?\vert{}$)/i.test(src);
+        const isHls = (source instanceof File) ? /\.m3u8$/i.test(source.name) : /\.m3u8(\?|$)/i.test(src);
+        const isMkv = (source instanceof File) ? /\.mkv$/i.test(source.name) : /\.mkv(\?|$)/i.test(src);
         const name = (source instanceof File) ? source.name : source;
 
         try {
@@ -547,13 +490,28 @@ function initializePlayer() {
                 } else {
                     throw new Error('Przeglądarka nie wspiera HLS');
                 }
+            } else if (isMkv) {
+                video.src = src;
+                video.load();
+                logEvent(`MKV: Ładowanie kontenera Matroska [${name}]`, 'info');
+                const checkMkvAudio = () => {
+                    video.removeEventListener('playing', checkMkvAudio);
+                    setTimeout(() => {
+                        if (!video.paused && !video.muted && video.volume > 0 && typeof video.webkitAudioDecodedByteCount === 'number' && video.webkitAudioDecodedByteCount === 0) {
+                            const warnMsg = 'Brak dekodowanego dźwięku w MKV — przeglądarka nie obsługuje ścieżek AC3/E-AC3/DTS. Przekonwertuj audio do AAC.';
+                            logEvent(`MKV AUDIO: ${warnMsg}`, 'warn');
+                            showHardwareToast('BRAK DŹWIĘKU MKV', warnMsg, 'danger');
+                        }
+                    }, 1500);
+                };
+                video.addEventListener('playing', checkMkvAudio);
             } else {
                 video.src = src;
             }
 
             video.play().catch(() => { });
             logEvent(`MEDIA: Załadowano źródło [${name}]`, 'success');
-            showHardwareToast('ŁADOWANIE ŹRÓDŁA', `Pomyślnie zainicjowano strumień.`);
+            showHardwareToast('ŁADOWANIE ŹRÓDŁA', isMkv ? 'Zainicjowano kontener MKV (Matroska).' : 'Pomyślnie zainicjowano strumień.');
             if (typeof source === 'string') localStorage.setItem('player_last_url', source);
         } catch (err) {
             spinner.classList.remove('active');
@@ -567,7 +525,6 @@ function initializePlayer() {
     fileInput.addEventListener('change', (e) => loadVideo(e.target.files[0]));
 
     playBtn.addEventListener('click', () => {
-        audio.playClick('switch');
         if (video.paused) {
             video.play();
             logEvent('ODTWARZACZ: Wznowiono odtwarzanie', 'info');
@@ -578,14 +535,12 @@ function initializePlayer() {
     });
 
     stopBtn.addEventListener('click', () => {
-        audio.playClick('heavy');
         video.pause();
         video.currentTime = 0;
         logEvent('ODTWARZACZ: Zatrzymano strumień (STOP)', 'info');
     });
 
     muteBtn.addEventListener('click', () => {
-        audio.playClick('switch');
         video.muted = !video.muted;
     });
 
@@ -634,6 +589,15 @@ function initializePlayer() {
 
     video.addEventListener('playing', () => { spinner.classList.remove('active'); });
     video.addEventListener('waiting', () => { spinner.classList.add('active'); });
+    video.addEventListener('error', () => {
+        spinner.classList.remove('active');
+        const isMkvSrc = /\.mkv(\?|$)/i.test(video.currentSrc || '') || /\.mkv$/i.test(urlInput.value || '');
+        const msg = isMkvSrc
+            ? 'Nieobsługiwany kodek MKV lub przeglądarka (wymagany Chrome/Edge oraz np. H.264/VP9 + AAC/Opus).'
+            : 'Nie udało się odtworzyć pliku lub strumienia wideo.';
+        logEvent(`BŁĄD WIDEO: ${msg}`, 'error');
+        showHardwareToast('BŁĄD ODTWARZANIA', msg, 'danger');
+    });
 
     video.addEventListener('ended', () => {
         const autoplay = document.getElementById('autoplay-next');
@@ -649,19 +613,16 @@ function initializePlayer() {
     autoplayToggle.addEventListener('click', () => {
         autoplayInput.checked = !autoplayInput.checked;
         autoplayToggle.classList.toggle('checked', autoplayInput.checked);
-        audio.playClick('switch');
         logEvent(`PRZEŁĄCZNIK: Autoplay &rarr; ${autoplayInput.checked ? 'WŁĄCZONY' : 'WYŁĄCZONY'}`, 'info');
     });
 
     // Pełny Ekran i PiP
     document.getElementById('fs').addEventListener('click', () => {
-        audio.playClick('heavy');
         if (!document.fullscreenElement) { playerContainer.requestFullscreen(); }
         else { document.exitFullscreen(); }
     });
 
     document.getElementById('pip').addEventListener('click', async () => {
-        audio.playClick('heavy');
         try {
             if (document.pictureInPictureElement) { await document.exitPictureInPicture(); }
             else if (document.pictureInPictureEnabled) { await video.requestPictureInPicture(); }
@@ -762,13 +723,11 @@ function addToPlaylist(url) {
     playlist.push(item);
     localStorage.setItem('video_playlist', JSON.stringify(playlist));
     updatePlaylistUI();
-    audio.playClick('heavy');
     logEvent(`PLAYLISTA: Dodano wpis [${item.title}]`, 'success');
     showHardwareToast('DODANO DO PLAYLISTY', item.title);
 }
 
 function removeTrack(id) {
-    audio.playClick('switch');
     playlist = playlist.filter(item => item.id !== id);
     localStorage.setItem('video_playlist', JSON.stringify(playlist));
     updatePlaylistUI();
@@ -823,7 +782,6 @@ function extractTitle(url) {
 function initializeUI() {
     const themeBtn = document.getElementById('theme-toggle');
     themeBtn.addEventListener('click', () => {
-        audio.playClick('switch');
         const curr = document.documentElement.getAttribute('data-theme') || 'dark';
         const next = curr === 'dark' ? 'light' : 'dark';
         document.documentElement.setAttribute('data-theme', next);
@@ -832,17 +790,7 @@ function initializeUI() {
         showHardwareToast('ZMIANA MOTYWU', `Aktywny profil: ${next.toUpperCase()}`);
     });
 
-    const sfxBtn = document.getElementById('sfx-master-toggle');
-    sfxBtn.addEventListener('click', () => {
-        audio.enabled = !audio.enabled;
-        sfxBtn.innerHTML = `<i class="fas fa-volume-high"></i> SFX PRZEKAŹNIKA: ${audio.enabled ? 'ON' : 'OFF'}`;
-        sfxBtn.classList.toggle('btn-accent', audio.enabled);
-        if (audio.enabled) audio.playClick('heavy');
-        logEvent(`SFX PRZEKAŹNIKÓW: ${audio.enabled ? 'AKTYWNE' : 'WYŁĄCZONE'}`, 'info');
-    });
-
     document.getElementById('clearLogBtn').addEventListener('click', () => {
-        audio.playClick('heavy');
         const feed = document.getElementById('eventTerminalLog');
         if (feed) {
             feed.innerHTML = '';
@@ -850,8 +798,69 @@ function initializeUI() {
         }
     });
 
+    const toggleLogBtn = document.getElementById('btnToggleLog');
+    const toggleAuxBtn = document.getElementById('btnToggleAux');
+    const togglePlaylistBtn = document.getElementById('btnTogglePlaylist');
+    const systemLogPanel = document.getElementById('system-log');
+    const auxPanel = document.getElementById('aux-panel');
+    const bottomPanels = document.getElementById('bottom-panels-container');
+    const sidebarPanel = document.getElementById('sidebar');
+    const dragSidebar = document.getElementById('dragSidebar');
+    const dragInternal = document.getElementById('dragInternal');
+    const omniJoint = document.getElementById('omni-joint');
+    const panel1 = document.getElementById('panel1');
+
+    if (toggleLogBtn && toggleAuxBtn && togglePlaylistBtn) {
+        const VIS_KEY = 'player_panels_visibility';
+        let vis = { log: true, aux: true, playlist: true };
+        try {
+            const saved = JSON.parse(localStorage.getItem(VIS_KEY) || '{}');
+            if (typeof saved.log === 'boolean') vis.log = saved.log;
+            if (typeof saved.aux === 'boolean') vis.aux = saved.aux;
+            if (typeof saved.playlist === 'boolean') vis.playlist = saved.playlist;
+        } catch (e) { }
+
+        const applyPanelsVisibility = () => {
+            const bothBottomHidden = !vis.log && !vis.aux;
+
+            systemLogPanel.classList.toggle('hidden', !vis.log);
+            auxPanel.classList.toggle('hidden', !vis.aux);
+            bottomPanels.classList.toggle('hidden', bothBottomHidden);
+            bottomPanels.classList.toggle('single-panel', vis.log !== vis.aux);
+
+            dragInternal.classList.toggle('hidden', bothBottomHidden);
+            sidebarPanel.classList.toggle('hidden', !vis.playlist);
+            dragSidebar.classList.toggle('hidden', !vis.playlist);
+            omniJoint.classList.toggle('hidden', !vis.playlist || bothBottomHidden);
+
+            if (bothBottomHidden) {
+                panel1.style.height = '100%';
+                panel1.style.width = '100%';
+                panel1.style.flex = '1';
+            }
+
+            toggleLogBtn.classList.toggle('active', vis.log);
+            toggleAuxBtn.classList.toggle('active', vis.aux);
+            togglePlaylistBtn.classList.toggle('active', vis.playlist);
+
+            if (typeof window._refreshLayout === 'function') {
+                window._refreshLayout(!bothBottomHidden);
+            }
+        };
+
+        const saveAndApply = () => {
+            try { localStorage.setItem(VIS_KEY, JSON.stringify(vis)); } catch (e) { }
+            applyPanelsVisibility();
+        };
+
+        toggleLogBtn.addEventListener('click', () => { vis.log = !vis.log; saveAndApply(); });
+        toggleAuxBtn.addEventListener('click', () => { vis.aux = !vis.aux; saveAndApply(); });
+        togglePlaylistBtn.addEventListener('click', () => { vis.playlist = !vis.playlist; saveAndApply(); });
+
+        window._applyPanelsVisibility = applyPanelsVisibility;
+    }
+
     document.getElementById('shortcuts-btn').addEventListener('click', () => {
-        audio.playClick('switch');
         document.getElementById('shortcuts-modal').classList.add('show');
     });
 
@@ -861,7 +870,6 @@ function initializeUI() {
     });
 
     document.getElementById('clear-playlist').addEventListener('click', () => {
-        audio.playClick('heavy');
         playlist = [];
         localStorage.removeItem('video_playlist');
         updatePlaylistUI();
@@ -869,7 +877,6 @@ function initializeUI() {
     });
 
     document.getElementById('convert-playlist').addEventListener('click', () => {
-        audio.playClick('heavy');
         playlist.forEach(item => item.url = item.url.replace(/youtube\.com/g, 'youtube-nocookie.com'));
         localStorage.setItem('video_playlist', JSON.stringify(playlist));
         updatePlaylistUI();
@@ -878,12 +885,10 @@ function initializeUI() {
     });
 
     document.getElementById('prev-track').addEventListener('click', () => {
-        audio.playClick('switch');
         playPreviousTrack();
     });
 
     document.getElementById('next-track').addEventListener('click', () => {
-        audio.playClick('switch');
         playNextTrack();
     });
 
@@ -949,8 +954,278 @@ function initializeUI() {
 }
 
 function closeModal(id) {
-    audio.playClick('switch');
     document.getElementById(id).classList.remove('show');
+}
+
+// Silnik zmiany rozmiaru i układu paneli (Omni-Joint)
+function initializeLayoutResizer() {
+    const STORAGE_KEY = 'player_layout_state';
+    const LIMITS = {
+        minSidebar: 240,
+        minMainWidth: 480,
+        minPanel1Height: 240,
+        minBottomHeight: 165,
+        minPanel1Width: 360,
+        minBottomWidth: 260
+    };
+
+    const state = {
+        sidebarRight: true,
+        mainHorizontal: true,
+        sidebarWidth: 350,
+        panel1Height: null,
+        panel1Width: null
+    };
+
+    const els = {
+        container: document.getElementById('mainContainer'),
+        mainContent: document.getElementById('mainContent'),
+        sidebar: document.getElementById('sidebar'),
+        panel1: document.getElementById('panel1'),
+        resizerSidebar: document.getElementById('dragSidebar'),
+        resizerInternal: document.getElementById('dragInternal'),
+        omni: document.getElementById('omni-joint'),
+        btnSidebar: document.getElementById('btnSidebarPos'),
+        btnMain: document.getElementById('btnMainSplit'),
+        btnReset: document.getElementById('btnResetLayout')
+    };
+
+    if (!els.container || !els.mainContent || !els.sidebar || !els.panel1) return;
+
+    function clamp(val, min, max) {
+        return Math.max(min, Math.min(val, Math.max(min, max)));
+    }
+
+    function saveLayoutState() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                sidebarRight: state.sidebarRight,
+                mainHorizontal: state.mainHorizontal,
+                sidebarWidth: state.sidebarWidth,
+                panel1Height: state.panel1Height,
+                panel1Width: state.panel1Width
+            }));
+        } catch (e) { }
+    }
+
+    function applyClampedDimensions() {
+        const containerRect = els.container.getBoundingClientRect();
+        const sidebarMax = containerRect.width - LIMITS.minMainWidth;
+        state.sidebarWidth = clamp(state.sidebarWidth || 350, LIMITS.minSidebar, sidebarMax);
+        els.sidebar.style.width = state.sidebarWidth + 'px';
+        els.sidebar.style.flex = 'none';
+
+        const contentRect = els.mainContent.getBoundingClientRect();
+        if (state.mainHorizontal) {
+            const maxH = contentRect.height - LIMITS.minBottomHeight;
+            const targetH = state.panel1Height ?? (contentRect.height - 186);
+            state.panel1Height = clamp(targetH, LIMITS.minPanel1Height, maxH);
+            els.panel1.style.height = state.panel1Height + 'px';
+            els.panel1.style.width = '100%';
+            els.panel1.style.flex = 'none';
+        } else {
+            const maxW = contentRect.width - LIMITS.minBottomWidth;
+            const targetW = state.panel1Width ?? Math.round(contentRect.width * 0.65);
+            state.panel1Width = clamp(targetW, LIMITS.minPanel1Width, maxW);
+            els.panel1.style.width = state.panel1Width + 'px';
+            els.panel1.style.height = '100%';
+            els.panel1.style.flex = 'none';
+        }
+    }
+
+    function applyLayoutClasses() {
+        if (state.sidebarRight) {
+            els.container.classList.remove('sidebar-left');
+            els.btnSidebar.innerHTML = '<i class="fas fa-arrow-right"></i> RIGHT';
+        } else {
+            els.container.classList.add('sidebar-left');
+            els.btnSidebar.innerHTML = '<i class="fas fa-arrow-left"></i> LEFT';
+        }
+
+        if (state.mainHorizontal) {
+            els.mainContent.classList.remove('split-vertical');
+            els.resizerInternal.classList.remove('mode-col');
+            els.resizerInternal.classList.add('mode-row');
+            els.btnMain.innerHTML = '<i class="fas fa-arrows-up-down"></i> HORIZ';
+        } else {
+            els.mainContent.classList.add('split-vertical');
+            els.resizerInternal.classList.remove('mode-row');
+            els.resizerInternal.classList.add('mode-col');
+            els.btnMain.innerHTML = '<i class="fas fa-arrows-left-right"></i> VERT';
+        }
+    }
+
+    function loadLayoutState() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                const saved = JSON.parse(raw);
+                if (typeof saved.sidebarRight === 'boolean') state.sidebarRight = saved.sidebarRight;
+                if (typeof saved.mainHorizontal === 'boolean') state.mainHorizontal = saved.mainHorizontal;
+                if (typeof saved.sidebarWidth === 'number') state.sidebarWidth = saved.sidebarWidth;
+                if (typeof saved.panel1Height === 'number') state.panel1Height = saved.panel1Height;
+                if (typeof saved.panel1Width === 'number') state.panel1Width = saved.panel1Width;
+            }
+        } catch (e) { }
+        applyLayoutClasses();
+        applyClampedDimensions();
+    }
+
+    // --- OMNI JOINT LOGIC (Pozycjonowanie) ---
+    function updateOmniPosition() {
+        const rectContainer = els.container.getBoundingClientRect();
+        const rectResizerSidebar = els.resizerSidebar.getBoundingClientRect();
+        const rectResizerInternal = els.resizerInternal.getBoundingClientRect();
+
+        const x = (rectResizerSidebar.left + rectResizerSidebar.width / 2) - rectContainer.left;
+        const y = state.mainHorizontal
+            ? (rectResizerInternal.top + rectResizerInternal.height / 2) - rectContainer.top
+            : rectContainer.height / 2;
+
+        els.omni.style.left = x + 'px';
+        els.omni.style.top = y + 'px';
+    }
+
+    // --- LAYOUT SWITCHING ---
+    function toggleSidebarPosition() {
+        state.sidebarRight = !state.sidebarRight;
+        applyLayoutClasses();
+        saveLayoutState();
+        logEvent(`UKŁAD: Panel boczny → ${state.sidebarRight ? 'PRAWO' : 'LEWO'}`, 'info');
+        setTimeout(updateOmniPosition, 10);
+    }
+
+    function toggleMainSplit() {
+        state.mainHorizontal = !state.mainHorizontal;
+        applyLayoutClasses();
+        applyClampedDimensions();
+        saveLayoutState();
+        logEvent(`UKŁAD: Podział główny → ${state.mainHorizontal ? 'POZIOMY' : 'PIONOWY'}`, 'info');
+        setTimeout(updateOmniPosition, 10);
+    }
+
+    function resetLayout() {
+        state.sidebarRight = true;
+        state.mainHorizontal = true;
+        state.sidebarWidth = 350;
+        state.panel1Height = null;
+        state.panel1Width = null;
+        localStorage.removeItem(STORAGE_KEY);
+        applyLayoutClasses();
+        applyClampedDimensions();
+        logEvent('UKŁAD: Przywrócono domyślne proporcje paneli', 'info');
+        setTimeout(updateOmniPosition, 10);
+    }
+
+    els.btnSidebar.addEventListener('click', toggleSidebarPosition);
+    els.btnMain.addEventListener('click', toggleMainSplit);
+    if (els.btnReset) els.btnReset.addEventListener('click', resetLayout);
+
+    // --- RESIZING ENGINE (OMNI INCLUDED) ---
+    let isResizingSidebar = false;
+    let isResizingInternal = false;
+    let isResizingOmni = false;
+
+    els.resizerSidebar.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        isResizingSidebar = true;
+        startResize('col-resize');
+    });
+
+    els.resizerInternal.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        isResizingInternal = true;
+        startResize(state.mainHorizontal ? 'row-resize' : 'col-resize');
+    });
+
+    els.omni.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        isResizingOmni = true;
+        els.omni.classList.add('active');
+        startResize('move');
+    });
+
+    document.addEventListener('mousemove', (e) => {
+        if (e.buttons === 0) {
+            if (isResizingSidebar || isResizingInternal || isResizingOmni) stopResize();
+            return;
+        }
+
+        const containerRect = els.container.getBoundingClientRect();
+
+        if (isResizingSidebar || isResizingOmni) {
+            let newWidth = state.sidebarRight
+                ? (containerRect.right - e.clientX)
+                : (e.clientX - containerRect.left);
+            newWidth = clamp(newWidth, LIMITS.minSidebar, containerRect.width - LIMITS.minMainWidth);
+            state.sidebarWidth = newWidth;
+            els.sidebar.style.width = newWidth + 'px';
+            els.sidebar.style.flex = 'none';
+        }
+
+        if (isResizingInternal || isResizingOmni) {
+            const contentRect = els.mainContent.getBoundingClientRect();
+
+            if (state.mainHorizontal) {
+                let newHeight = clamp(
+                    e.clientY - contentRect.top,
+                    LIMITS.minPanel1Height,
+                    contentRect.height - LIMITS.minBottomHeight
+                );
+                state.panel1Height = newHeight;
+                els.panel1.style.height = newHeight + 'px';
+                els.panel1.style.width = '100%';
+            } else if (isResizingInternal) {
+                let newWidth = clamp(
+                    e.clientX - contentRect.left,
+                    LIMITS.minPanel1Width,
+                    contentRect.width - LIMITS.minBottomWidth
+                );
+                state.panel1Width = newWidth;
+                els.panel1.style.width = newWidth + 'px';
+                els.panel1.style.height = '100%';
+            }
+            els.panel1.style.flex = 'none';
+        }
+
+        requestAnimationFrame(updateOmniPosition);
+    });
+
+    function startResize(cursor) {
+        document.body.classList.add('resizing');
+        document.body.style.cursor = cursor;
+    }
+
+    function stopResize() {
+        const wasResizing = isResizingSidebar || isResizingInternal || isResizingOmni;
+        isResizingSidebar = false;
+        isResizingInternal = false;
+        isResizingOmni = false;
+        els.omni.classList.remove('active');
+        document.body.classList.remove('resizing');
+        document.body.style.cursor = '';
+        if (wasResizing) saveLayoutState();
+        updateOmniPosition();
+    }
+
+    document.addEventListener('mouseup', stopResize);
+    document.addEventListener('mouseleave', (e) => { if (e.buttons === 0) stopResize(); });
+
+    window.addEventListener('resize', () => {
+        applyClampedDimensions();
+        updateOmniPosition();
+    });
+
+    window._refreshLayout = (applyDims = true) => {
+        if (applyDims) applyClampedDimensions();
+        requestAnimationFrame(updateOmniPosition);
+    };
+
+    loadLayoutState();
+    if (typeof window._applyPanelsVisibility === 'function') {
+        window._applyPanelsVisibility();
+    }
+    requestAnimationFrame(updateOmniPosition);
 }
 
 // Inicjalizacja przy starcie
@@ -958,5 +1233,6 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.innerHTML = createMainContainer();
     initializePlayer();
     initializeUI();
+    initializeLayoutResizer();
     logEvent('Tactile Hardware Command Center & Telemetry Stream ONLINE.', 'startup');
 });
