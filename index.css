@@ -233,15 +233,14 @@ body {
     background: var(--hover-bg);
     color: var(--text-color);
     border-color: var(--border-color-hover);
-    box-shadow: var(--shadow-hover);
 }
 
 .btn:active,
 .btn.active {
-    box-shadow: var(--shadow-active);
-    background: var(--panel-bg);
+
+    background: var(--hover-bg);
     border-color: var(--border-color-hover);
-    color: var(--text-bright);
+    color: var(--text-color);
 }
 
 .btn-accent,
@@ -670,7 +669,7 @@ body {
     overflow-y: auto;
     z-index: 1000;
     display: none;
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.85), var(--shadow-inset);
+    /* box-shadow: 0 10px 24px rgba(0, 0, 0, 0.85), var(--shadow-inset); */
     padding: var(--padding);
 }
 
