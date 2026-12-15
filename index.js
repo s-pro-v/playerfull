@@ -414,6 +414,7 @@ function initializePlayer() {
     const dur = document.getElementById('dur');
     const bufferInfo = document.getElementById('buffer-info');
     const spinner = document.getElementById('spinner');
+    const ctrls = document.getElementById('ctrls');
 
     video.volume = 0.5;
     initCustomSelects(playerContainer);
@@ -439,6 +440,7 @@ function initializePlayer() {
         const existingIframe = dropZone.querySelector('.youtube-iframe');
         if (existingIframe) existingIframe.remove();
         video.classList.remove('hidden');
+        if (ctrls) ctrls.classList.remove('hidden');
     }
 
     function loadVideo(source) {
@@ -648,9 +650,18 @@ function initializePlayer() {
     });
 
     // YouTube Embed Functions
+    function stopHtmlVideo() {
+        detachHls();
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+    }
+
     function loadYouTubeVideo(videoId) {
+        stopHtmlVideo();
         restoreVideoPlayer();
         video.classList.add('hidden');
+        if (ctrls) ctrls.classList.add('hidden');
         const iframe = document.createElement('iframe');
         iframe.className = 'youtube-iframe';
         iframe.src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&controls=1&cc_load_policy=1`;
@@ -660,8 +671,10 @@ function initializePlayer() {
     }
 
     function loadYouTubePlaylist(playlistId, startVideoId) {
+        stopHtmlVideo();
         restoreVideoPlayer();
         video.classList.add('hidden');
+        if (ctrls) ctrls.classList.add('hidden');
         let embedUrl = `https://www.youtube-nocookie.com/embed/videoseries?list=${playlistId}&autoplay=1&rel=0&controls=1&cc_load_policy=1`;
         if (startVideoId) {
             embedUrl = `https://www.youtube-nocookie.com/embed/${startVideoId}?list=${playlistId}&autoplay=1&rel=0&controls=1&cc_load_policy=1`;
